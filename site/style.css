@@ -58,7 +58,7 @@ option, optgroup { color: #16191c; background: #fff; }
 /* Calendar */
 #month { grid-area: main; overflow-y: auto; padding: 0 12px calc(16px + env(safe-area-inset-bottom)); }
 #month > header { display: flex; align-items: center; padding: 6px 0 2px 6px; }
-h1 { flex: 1; font: 800 clamp(20px, 6.9vw, 27px)/1.1 var(--num); font-stretch: 112%; letter-spacing: -.01em; white-space: nowrap; }
+h1 { flex: 1; font: 800 clamp(18px, 7.6vw - 6px, 27px)/1.1 var(--num); font-stretch: 112%; letter-spacing: -.01em; white-space: nowrap; }
 #month-year { font-weight: 400; color: var(--soft); }
 #month-year { font-size: 20px; }
 #gear { margin-left: 2px; }
