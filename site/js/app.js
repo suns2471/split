@@ -23,7 +23,7 @@ function renderMonth() {
   const y = shown.getFullYear();
   const m = shown.getMonth();
   const now = today();
-  $('month-name').textContent = shown.toLocaleDateString('en-US', { month: 'long' });
+  $('month-name').textContent = shown.toLocaleDateString('en-US', { month: y === new Date().getFullYear() ? 'long' : 'short' });
   $('month-year').textContent = y === new Date().getFullYear() ? '' : y;
   $('to-today').hidden = isoOf(shown).slice(0, 7) === now.slice(0, 7) && day === now;
 
