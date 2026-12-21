@@ -49,6 +49,18 @@ export function setText(s, unit) {
 /** Order workouts were done in: by day, then by when they were started. */
 export const byTime = (a, b) => (a.date === b.date ? a.created - b.created : a.date < b.date ? -1 : 1);
 
+/**
+ * Once a day is over, sets that were typed in but never ticked count as done:
+ * forgetting the tick should not lose them. Runs once per workout, so a set
+ * unticked later stays that way. Returns true if the workout needs saving.
+ */
+export function settle(w, today) {
+  if (w.settled || w.date >= today) return false;
+  w.settled = true;
+  for (const e of w.entries) for (const s of e.sets || []) if (s.reps != null) s.done = true;
+  return true;
+}
+
 /** The latest sets logged for an exercise in any workout before this one. */
 export function lastSets(workouts, exId, current) {
   let best = null;
@@ -152,7 +164,7 @@ export function cleanWorkout(w, typeIds) {
   if (isoOf(dateOf(w.date)) !== w.date) return null;
   const f = w.fields && typeof w.fields === 'object' ? w.fields : {};
   return {
-    id: str(w.id), date: w.date, type: w.type, created: n0(w.created) ?? 0, notes: str(w.notes, 5000),
+    id: str(w.id), date: w.date, type: w.type, created: n0(w.created) ?? 0, notes: str(w.notes, 5000), ...(w.settled ? { settled: true } : {}),
     fields: { miles: n0(f.miles), seconds: n0(f.seconds), minutes: n0(f.minutes), rounds: n0(f.rounds), gi: ['gi', 'nogi'].includes(f.gi) ? f.gi : null },
     entries: arr(w.entries).map((e) => e.kind === 'circuit'
       ? { ...cleanCircuit(e), kind: 'circuit', id: str(e.id), from: str(e.from), done: count(e.done, 0, 20, 0) }

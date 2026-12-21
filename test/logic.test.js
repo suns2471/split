@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthGrid, num, clock, pace, lastSets, hint, move, hasAbs, summary, toCsv, readBackup, setText } from '../site/js/logic.js';
+import { monthGrid, num, clock, pace, lastSets, hint, move, hasAbs, summary, toCsv, readBackup, setText, settle } from '../site/js/logic.js';
 import { TYPES, STARTER_EXERCISES, STARTER_CIRCUITS } from '../site/js/data.js';
 
 const set = (weight, reps, done = true) => ({ weight, reps, done });
@@ -87,4 +87,14 @@ test('starter library is consistent', () => {
   assert.equal(new Set(ids).size, ids.length);
   for (const e of STARTER_EXERCISES) assert.ok(e.tags.length && e.tags.every((t) => tags.includes(t)), e.name);
   for (const c of STARTER_CIRCUITS) for (const i of c.items) assert.ok(ids.includes(i.exId));
+});
+test('typed but unticked sets count once the day is over, once only', () => {
+  const w = wk('a', '2026-12-01', [bench(set(135, 8, false), set(null, null, false), set(140, null, false)), { kind: 'circuit', items: [] }]);
+  assert.equal(settle(w, '2026-12-01'), false);
+  assert.equal(w.entries[0].sets[0].done, false);
+  assert.equal(settle(w, '2026-12-02'), true);
+  assert.deepEqual(w.entries[0].sets.map((s) => s.done), [true, false, false]);
+  w.entries[0].sets[0].done = false;
+  assert.equal(settle(w, '2026-12-03'), false);
+  assert.equal(w.entries[0].sets[0].done, false);
 });

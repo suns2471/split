@@ -1,7 +1,7 @@
 // Everything is saved on this device, one record per workout, so logging a set
 // rewrites only that workout.
 import { STARTER_EXERCISES, STARTER_CIRCUITS, DEFAULT_SETTINGS, TYPES } from './data.js';
-import { byTime, cleanWorkout, readBackup } from './logic.js';
+import { byTime, cleanWorkout, isoOf, readBackup, settle } from './logic.js';
 
 const W = 'split:w:';
 const LIB = 'split:library';
@@ -45,6 +45,12 @@ export const saveSettings = () => write(SET, settings);
 
 export const exById = (id) => library.exercises.find((e) => e.id === id);
 export const nameOf = (id, fallback) => exById(id)?.name || fallback || 'Deleted exercise';
+
+export function settleAll() {
+  const today = isoOf(new Date());
+  for (const w of workouts.values()) if (settle(w, today)) saveWorkout(w);
+}
+settleAll();
 
 export function newWorkout(date, type) {
   const w = { id: uid(), date, type, created: Date.now(), notes: '', fields: {}, entries: [] };

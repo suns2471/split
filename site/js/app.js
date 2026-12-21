@@ -223,11 +223,9 @@ function entryHead(e, name) {
 function exerciseEntry(e) {
   const name = nameOf(e.exId, e.name);
   const last = lastSets(store.allWorkouts(), e.exId, workout);
-  const blank = e.sets.some((x) => !x.done);
   return h('article.entry', { 'data-entry': e.id },
     entryHead(e, name),
-    last && h('p.last', h('span', `${shortDate(last.date)}: ${last.sets.map((x) => setText(x, e.unit)).join(', ')}`),
-      blank && h('button.text', { type: 'button', onclick: () => useLast(e, last) }, 'Use these')),
+    last && h('p.last', h('span', `${shortDate(last.date)}: ${last.sets.map((x) => setText(x, e.unit)).join(', ')}`)),
     e.note && h('p.note', e.note),
     e.sets.length > 0 && h('div.cols', { 'aria-hidden': 'true' }, h('span', 'Set'), h('span', 'lb'), h('span', e.unit === 'sec' ? 'Seconds' : 'Reps'), h('span', 'Done')),
     h('ol.sets', e.sets.map((_, i) => setRow(e, i, last))),
@@ -237,14 +235,6 @@ function exerciseEntry(e) {
         const gone = e.sets.pop(); save(); renderEntry(e);
         if (gone.done) toast(`Set ${e.sets.length + 1} removed`, () => { e.sets.push(gone); save(); renderEntry(e); });
       } }, 'Remove set')));
-}
-
-function useLast(e, last) {
-  last.sets.forEach((l, i) => {
-    e.sets[i] ||= { weight: null, reps: null, done: false };
-    if (!e.sets[i].done) Object.assign(e.sets[i], { weight: l.weight, reps: l.reps });
-  });
-  save(); renderEntry(e);
 }
 
 function circuitEntry(e) {
@@ -468,6 +458,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || today() === lastSeen) return;
   if (day === lastSeen && !workout) { day = today(); shown = new Date(); }
   lastSeen = today();
+  store.settleAll();
+  if (workout) renderSession();
   renderMonth();
 });
 
