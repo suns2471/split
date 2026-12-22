@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthGrid, num, clock, pace, lastSets, hint, move, hasAbs, summary, toCsv, readBackup, setText, settle, elapsed, cleanWorkout, readPace, cardioMath, lastCardio } from '../site/js/logic.js';
+import { monthGrid, num, clock, pace, lastSets, hint, move, hasAbs, summary, toCsv, readBackup, setText, settle, elapsed, cleanWorkout, cardioMath, lastCardio } from '../site/js/logic.js';
 import { TYPES, STARTER_EXERCISES, STARTER_CIRCUITS } from '../site/js/data.js';
 
 const set = (weight, reps, done = true) => ({ weight, reps, done });
@@ -67,7 +67,7 @@ test('spreadsheet quotes text and defuses formulas', () => {
   const csv = toCsv([w], (id) => id, () => 'Push').split('\r\n');
   assert.equal(csv.length, 3);
   assert.match(csv[1], /"'=HYPERLINK\(""x""\), ok"$/);
-  assert.equal(csv[2], '2026-12-01,Push,bench,,1,135,8,,,,,,');
+  assert.equal(csv[2], '2026-12-01,Push,bench,,1,135,8,,,,,,,');
 });
 test('backup round trip, and junk is refused or cleaned', () => {
   const ids = TYPES.map((t) => t.id);
@@ -109,17 +109,18 @@ test('workout clock counts across pauses and survives a save', () => {
   assert.equal(summary({ ...w, fields: { minutes: 60 } }), '60 min, 1 exercise, 1 set');
   assert.match(toCsv([w], (id) => id, () => 'Push'), /2026-12-01,Push,,,,,,,,62\.08,/);
 });
-test('cardio: pace typing, treadmill speed, history, export and backup', () => {
-  for (const [typed, sec] of [['830', 510], ['8:30', 510], ['8', 480], ['12', 720], ['1005', 605], ['', null], ['875', null], ['8.5', null], ['0', null], ['abc', null]]) assert.equal(readPace(typed), sec, typed);
-  const c = { kind: 'cardio', id: 'c', minutes: 20, pace: 510, incline: 2 };
-  assert.equal(cardioMath(c), '7.1 mph, 2.35 miles');
+test('cardio: pace from speed, history, export, backup and the older pace format', () => {
+  const c = { kind: 'cardio', id: 'c', minutes: 20, mph: 7.5, incline: 2 };
+  assert.equal(cardioMath(c), '8:00 per mile, 2.50 miles');
+  assert.equal(cardioMath({ mph: 6 }), '10:00 per mile');
   assert.equal(cardioMath({ minutes: 20 }), '');
   const w = wk('a', '2026-12-01', [c]);
   assert.equal(summary(w), '20 min cardio');
   assert.deepEqual(cleanWorkout(JSON.parse(JSON.stringify(w)), ['push']).entries, [c]);
-  assert.deepEqual(lastCardio([w], wk('b', '2026-12-05')), { date: '2026-12-01', text: '20 min, 8:30 per mile, 2% incline' });
+  assert.equal(cleanWorkout(wk('a', '2026-12-01', [{ kind: 'cardio', id: 'c', minutes: 20, pace: 510, incline: 2 }]), ['push']).entries[0].mph, 7.1);
+  assert.deepEqual(lastCardio([w], wk('b', '2026-12-05')), { date: '2026-12-01', text: '20 min, 7.5 mph, 2% incline' });
   assert.equal(lastCardio([w], w), undefined);
-  assert.equal(toCsv([w], (id) => id, () => 'Push').split('\r\n')[2], '2026-12-01,Push,Cardio,,,,,,2.35,20,8:30,2,');
+  assert.equal(toCsv([w], (id) => id, () => 'Push').split('\r\n')[2], '2026-12-01,Push,Cardio,,,,,,2.5,20,8:00,7.5,2,');
   const [head, ...rows] = toCsv([wk('z', '2026-12-01', [bench(set(1, 1)), c, { kind: 'circuit', name: 'x', done: 1, items: [{ exId: 'p', unit: 'sec', amount: 5 }] }])], (id) => id, () => 'Push').split('\r\n');
   for (const r of rows) assert.equal(r.split(',').length, head.split(',').length, r);
 });

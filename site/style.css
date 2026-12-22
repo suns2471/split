@@ -174,8 +174,8 @@ body[data-view=month] #timer { padding-bottom: calc(6px + env(safe-area-inset-bo
 #tabs { display: flex; padding: 0 16px; gap: 22px; }
 #tabs button { height: 42px; font-weight: 650; color: var(--soft); border-bottom: 3px solid transparent; }
 #tabs button[aria-pressed=true] { color: var(--ink); font-weight: 750; border-color: var(--c); }
-#tabs .cardio-add { margin-left: auto; color: var(--ink); font-weight: 700; display: flex; align-items: center; gap: 4px; touch-action: pan-x; }
-.cardio-add .i { width: 18px; height: 18px; }
+#tabs .cardio-add { display: flex; align-items: center; gap: 3px; touch-action: pan-x; }
+.cardio-add .i { width: 16px; height: 16px; }
 #chips { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 44px); grid-auto-columns: max-content; gap: 8px; overflow-x: auto; padding: 8px 16px 4px; scrollbar-width: none; overscroll-behavior: contain; }
 .chip { height: 44px; padding: 0 14px; border-radius: 8px; background: var(--floor); border: 1.5px solid var(--line); border-left: 6px solid var(--c); font-weight: 650; display: inline-flex; align-items: center; gap: 5px; touch-action: pan-x; white-space: nowrap; user-select: none; -webkit-user-select: none; }
 .chip .i { width: 18px; height: 18px; }

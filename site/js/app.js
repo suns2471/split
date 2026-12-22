@@ -3,7 +3,7 @@ import { h, icon, plate } from './dom.js';
 import { draggable } from './dnd.js';
 import * as store from './store.js';
 import * as timer from './timer.js';
-import { cardioMath, cardioText, clock, dateOf, elapsed, hasAbs, hint, isoOf, lastCardio, lastSets, monthGrid, move, num, pace, readPace, setText, summary, toCsv } from './logic.js';
+import { cardioMath, cardioText, clock, dateOf, elapsed, hasAbs, hint, isoOf, lastCardio, lastSets, monthGrid, move, num, pace, setText, summary, toCsv } from './logic.js';
 import { sheet, openLibrary, openSettings, editExercise, editCircuit, itemText } from './sheets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -262,8 +262,8 @@ function circuitEntry(e) {
 function cardioEntry(e) {
   const last = lastCardio(store.allWorkouts(), workout);
   const maths = h('output.maths', cardioMath(e));
-  const field = (label, value, mode, onchange, attrs = {}) => h('label', h('span', label), h('input', {
-    inputmode: mode, autocomplete: 'off', value: value ?? '', ...attrs, onfocus: (ev) => ev.target.select(),
+  const field = (label, value, mode, onchange) => h('label', h('span', label), h('input', {
+    inputmode: mode, autocomplete: 'off', value: value ?? '', onfocus: (ev) => ev.target.select(),
     oninput: (ev) => {
       const v = onchange(ev.target.value);
       ev.target.toggleAttribute('data-bad', v == null && ev.target.value.trim() !== '');
@@ -276,7 +276,7 @@ function cardioEntry(e) {
     last && h('p.last', `${shortDate(last.date)}: ${last.text}`),
     h('div.cardio',
       field('Minutes', e.minutes, 'decimal', (v) => (e.minutes = num(v))),
-      field('Pace per mile', e.pace && clock(e.pace), 'numeric', (v) => (e.pace = readPace(v)), { placeholder: '8:30', onchange: (ev) => { if (e.pace) ev.target.value = clock(e.pace); } }),
+      field('Speed (mph)', e.mph, 'decimal', (v) => (e.mph = num(v))),
       field('Incline %', e.incline, 'decimal', (v) => (e.incline = num(v)))),
     maths);
 }
@@ -312,7 +312,7 @@ function renderEntry(e) {
 
 function addEntry(kind, id, at = workout.entries.length) {
   let e;
-  if (kind === 'cardio') e = { kind, id: store.uid(), minutes: null, pace: null, incline: null };
+  if (kind === 'cardio') e = { kind, id: store.uid(), minutes: null, mph: null, incline: null };
   else if (kind === 'circuit') {
     const c = library.circuits.find((x) => x.id === id);
     e = { kind, id: store.uid(), from: c.id, name: c.name, rounds: c.rounds, rest: c.rest, items: structuredClone(c.items).map((i) => ({ ...i, name: nameOf(i.exId) })), done: 0 };
@@ -359,7 +359,7 @@ function renderTray() {
   if (t.id !== 'run') {
     const cardio = h('button.cardio-add', { type: 'button', 'aria-label': 'Add cardio', onclick: () => addEntry('cardio') }, icon('plus'), 'Cardio');
     draggable(cardio, { lift: 'up', list: $('entries'), scroller: $('scroller'), rows: entryRows, onDrop: (at) => addEntry('cardio', null, at) });
-    $('tabs').append(cardio);
+    $('tabs').insertBefore(cardio, $('tabs').lastChild); // between Abs and All
   }
 
   const used = new Set(workout.entries.map((e) => (e.kind === 'ex' ? e.exId : e.from)));
