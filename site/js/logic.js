@@ -40,6 +40,31 @@ export function pace(miles, seconds) {
   return `${clock(seconds / miles)} per mile`;
 }
 
+/**
+ * A pace typed on a number pad, as seconds per mile: 830 and 8:30 are both
+ * 8:30, and 8 is 8:00. Null when blank or impossible.
+ */
+export function readPace(text) {
+  const m = /^(\d{1,2})(?::?(\d{2}))?$/.exec(String(text ?? '').trim());
+  if (!m || Number(m[2] || 0) > 59) return null;
+  return Number(m[1]) * 60 + Number(m[2] || 0) || null;
+}
+
+export function cardioText(e) {
+  const bits = [];
+  if (e.minutes) bits.push(`${e.minutes} min`);
+  if (e.pace) bits.push(`${clock(e.pace)} per mile`);
+  if (e.incline != null) bits.push(`${e.incline}% incline`);
+  return bits.join(', ');
+}
+
+/** What a treadmill shows for this pace, and the distance covered. */
+export function cardioMath(e) {
+  if (!e.pace) return '';
+  const mph = `${(3600 / e.pace).toFixed(1)} mph`;
+  return e.minutes ? `${mph}, ${((e.minutes * 60) / e.pace).toFixed(2)} miles` : mph;
+}
+
 const filled = (s) => s.reps != null || s.weight != null;
 
 export function setText(s, unit) {
@@ -79,6 +104,11 @@ export function lastSets(workouts, exId, current) {
   return best && { date: best.w.date, sets: best.sets };
 }
 
+export function lastCardio(workouts, current) {
+  const w = workouts.filter((x) => x.id !== current.id && byTime(x, current) < 0 && x.entries.some((e) => e.kind === 'cardio' && cardioText(e))).sort(byTime).pop();
+  return w && { date: w.date, text: cardioText(w.entries.filter((e) => e.kind === 'cardio' && cardioText(e)).pop()) };
+}
+
 /** What a blank set suggests: the same set last time, else the set above it. */
 export function hint(entry, index, last) {
   const prev = last?.sets[Math.min(index, last.sets.length - 1)];
@@ -113,6 +143,9 @@ export function summary(w) {
   if (sets) bits.push(`${sets} ${sets === 1 ? 'set' : 'sets'}`);
   const circuits = w.entries.filter((e) => e.kind === 'circuit').length;
   if (circuits) bits.push(circuits === 1 ? 'abs circuit' : `${circuits} abs circuits`);
+  const cardio = w.entries.filter((e) => e.kind === 'cardio');
+  const min = cardio.reduce((n, e) => n + (e.minutes || 0), 0);
+  if (cardio.length) bits.push(min ? `${min} min cardio` : 'cardio');
   return bits.join(', ');
 }
 
@@ -125,25 +158,28 @@ const cell = (v) => {
 
 /** One row per set, circuit item or session, for a spreadsheet. */
 export function toCsv(workouts, nameOf, typeName) {
-  const rows = [['Date', 'Workout', 'Exercise', 'Circuit', 'Set or round', 'Weight (lb)', 'Reps', 'Seconds', 'Miles', 'Minutes', 'Notes']];
+  const rows = [['Date', 'Workout', 'Exercise', 'Circuit', 'Set or round', 'Weight (lb)', 'Reps', 'Seconds', 'Miles', 'Minutes', 'Pace (min/mile)', 'Incline (%)', 'Notes']];
   for (const w of workouts.slice().sort(byTime)) {
     const f = w.fields || {};
     const type = typeName(w.type);
     const minutes = f.minutes ?? (f.seconds || w.clock?.ms ? Math.round(((f.seconds || w.clock.ms / 1000) / 60) * 100) / 100 : null);
     const extra = [f.rounds ? `${f.rounds} rounds` : '', f.gi === 'gi' ? 'gi' : f.gi ? 'no-gi' : '', w.notes || ''].filter(Boolean).join('; ');
-    rows.push([w.date, type, '', '', '', null, null, null, f.miles, minutes, extra]);
+    rows.push([w.date, type, '', '', '', null, null, null, f.miles, minutes, f.miles && f.seconds ? clock(f.seconds / f.miles) : null, null, extra]);
     for (const e of w.entries) {
       if (e.kind === 'ex') {
         e.sets.forEach((s, i) => {
           if (!s.done) return;
           const sec = e.unit === 'sec';
-          rows.push([w.date, type, nameOf(e.exId, e.name), '', i + 1, s.weight, sec ? null : s.reps, sec ? s.reps : null, null, null, i === 0 ? e.note || '' : '']);
+          rows.push([w.date, type, nameOf(e.exId, e.name), '', i + 1, s.weight, sec ? null : s.reps, sec ? s.reps : null, null, null, null, null, i === 0 ? e.note || '' : '']);
         });
+      } else if (e.kind === 'cardio') {
+        const miles = e.pace && e.minutes ? Math.round(((e.minutes * 60) / e.pace) * 100) / 100 : null;
+        rows.push([w.date, type, 'Cardio', '', '', null, null, null, miles, e.minutes, e.pace ? clock(e.pace) : null, e.incline, '']);
       } else {
         for (let r = 1; r <= e.done; r++) {
           for (const it of e.items) {
             const sec = it.unit === 'sec';
-            rows.push([w.date, type, nameOf(it.exId, it.name), e.name, r, it.weight, sec ? null : it.amount, sec ? it.amount : null, null, null, '']);
+            rows.push([w.date, type, nameOf(it.exId, it.name), e.name, r, it.weight, sec ? null : it.amount, sec ? it.amount : null, null, null, null, null, '']);
           }
         }
       }
@@ -171,7 +207,9 @@ export function cleanWorkout(w, typeIds) {
     id: str(w.id), date: w.date, type: w.type, created: n0(w.created) ?? 0, notes: str(w.notes, 5000), ...(w.settled ? { settled: true } : {}),
     ...(w.clock && typeof w.clock === 'object' ? { clock: { ms: n0(w.clock.ms) ?? 0, started: n0(w.clock.started) } } : {}),
     fields: { miles: n0(f.miles), seconds: n0(f.seconds), minutes: n0(f.minutes), rounds: n0(f.rounds), gi: ['gi', 'nogi'].includes(f.gi) ? f.gi : null },
-    entries: arr(w.entries).map((e) => e.kind === 'circuit'
+    entries: arr(w.entries).map((e) => e.kind === 'cardio'
+      ? { kind: 'cardio', id: str(e.id), minutes: n0(e.minutes), pace: n0(e.pace), incline: n0(e.incline) }
+      : e.kind === 'circuit'
       ? { ...cleanCircuit(e), kind: 'circuit', id: str(e.id), from: str(e.from), done: count(e.done, 0, 20, 0) }
       : { kind: 'ex', id: str(e.id), exId: str(e.exId), name: str(e.name), unit: e.unit === 'sec' ? 'sec' : 'reps', note: str(e.note, 2000),
           sets: arr(e.sets).map((s) => ({ weight: n0(s.weight), reps: n0(s.reps), done: !!s.done })) }),

@@ -3,7 +3,7 @@ import { h, icon, plate } from './dom.js';
 import { draggable } from './dnd.js';
 import * as store from './store.js';
 import * as timer from './timer.js';
-import { clock, dateOf, elapsed, hasAbs, hint, isoOf, lastSets, monthGrid, move, num, pace, setText, summary, toCsv } from './logic.js';
+import { cardioMath, cardioText, clock, dateOf, elapsed, hasAbs, hint, isoOf, lastCardio, lastSets, monthGrid, move, num, pace, readPace, setText, summary, toCsv } from './logic.js';
 import { sheet, openLibrary, openSettings, editExercise, editCircuit, itemText } from './sheets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -155,6 +155,8 @@ function renderFields() {
   $('notes').value = workout.notes;
 }
 
+// The rest button uses the rest time of whatever was ticked off last.
+let lastDone = null;
 const restFor = (e) => exById(e.exId)?.rest ?? settings.rest;
 
 function setRow(e, i, last) {
@@ -186,7 +188,7 @@ function setRow(e, i, last) {
       if (st.reps == null) { row.querySelector('[data-k=reps]').focus(); return; }
       st.done = true;
       save(); renderEntry(e);
-      if (!isPast) timer.start(restFor(e), nextUp(e, i));
+      lastDone = { id: workout.id, rest: restFor(e), label: nextUp(e, i) };
     },
   }, icon('check'));
   const row = h(st.done ? 'li.done' : 'li', h('span.n', String(i + 1)), field('weight', 'pounds'), field('reps', e.unit === 'sec' ? 'seconds' : 'reps'), tick);
@@ -249,7 +251,7 @@ function circuitEntry(e) {
         const wasDone = i < e.done;
         e.done = wasDone ? i : i + 1;
         save(); renderEntry(e);
-        if (!wasDone && workout.date >= today() && e.done < e.rounds) timer.start(e.rest, `Next: ${e.name}, round ${e.done + 1}`);
+        if (!wasDone) lastDone = { id: workout.id, rest: e.rest, label: e.done < e.rounds ? `Next: ${e.name}, round ${e.done + 1}` : '' };
       },
     }, String(i + 1)))),
     h('footer', h('button.text', { type: 'button', onclick: () => editCircuit(e, { today: true, done: (c) => {
@@ -257,7 +259,29 @@ function circuitEntry(e) {
     } }) }, 'Change for today')));
 }
 
-const drawEntry = (e) => (e.kind === 'ex' ? exerciseEntry(e) : circuitEntry(e));
+function cardioEntry(e) {
+  const last = lastCardio(store.allWorkouts(), workout);
+  const maths = h('output.maths', cardioMath(e));
+  const field = (label, value, mode, onchange, attrs = {}) => h('label', h('span', label), h('input', {
+    inputmode: mode, autocomplete: 'off', value: value ?? '', ...attrs, onfocus: (ev) => ev.target.select(),
+    oninput: (ev) => {
+      const v = onchange(ev.target.value);
+      ev.target.toggleAttribute('data-bad', v == null && ev.target.value.trim() !== '');
+      maths.textContent = cardioMath(e);
+      save();
+    },
+  }));
+  return h('article.entry', { 'data-entry': e.id },
+    entryHead(e, 'Cardio'),
+    last && h('p.last', `${shortDate(last.date)}: ${last.text}`),
+    h('div.cardio',
+      field('Minutes', e.minutes, 'decimal', (v) => (e.minutes = num(v))),
+      field('Pace per mile', e.pace && clock(e.pace), 'numeric', (v) => (e.pace = readPace(v)), { placeholder: '8:30', onchange: (ev) => { if (e.pace) ev.target.value = clock(e.pace); } }),
+      field('Incline %', e.incline, 'decimal', (v) => (e.incline = num(v)))),
+    maths);
+}
+
+const drawEntry = (e) => ({ ex: exerciseEntry, circuit: circuitEntry, cardio: cardioEntry })[e.kind](e);
 const entryRows = () => [...$('entries').querySelectorAll('.entry')];
 
 function renderEntries() {
@@ -288,7 +312,8 @@ function renderEntry(e) {
 
 function addEntry(kind, id, at = workout.entries.length) {
   let e;
-  if (kind === 'circuit') {
+  if (kind === 'cardio') e = { kind, id: store.uid(), minutes: null, pace: null, incline: null };
+  else if (kind === 'circuit') {
     const c = library.circuits.find((x) => x.id === id);
     e = { kind, id: store.uid(), from: c.id, name: c.name, rounds: c.rounds, rest: c.rest, items: structuredClone(c.items).map((i) => ({ ...i, name: nameOf(i.exId) })), done: 0 };
   } else {
@@ -330,6 +355,12 @@ function renderTray() {
   const tabs = [(t.lifts || mine.length) && ['type', t.short], ['abs', 'Abs'], ['all', 'All']].filter(Boolean);
   if (!tabs.some(([id]) => id === tab)) tab = tabs[0][0];
   $('tabs').replaceChildren(...tabs.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(tab === id), onclick: () => { tab = id; renderTray(); $('chips').scrollLeft = 0; } }, name)));
+
+  if (t.id !== 'run') {
+    const cardio = h('button.cardio-add', { type: 'button', 'aria-label': 'Add cardio', onclick: () => addEntry('cardio') }, icon('plus'), 'Cardio');
+    draggable(cardio, { lift: 'up', list: $('entries'), scroller: $('scroller'), rows: entryRows, onDrop: (at) => addEntry('cardio', null, at) });
+    $('tabs').append(cardio);
+  }
 
   const used = new Set(workout.entries.map((e) => (e.kind === 'ex' ? e.exId : e.from)));
   const chip = (kind, id, name) => {
@@ -486,7 +517,7 @@ $('nudge-go').onclick = backUp;
 $('back').onclick = close;
 $('type').onchange = () => { workout.type = $('type').value; tab = typeOf(workout.type).lifts ? 'type' : 'abs'; save(); renderSession(); };
 $('notes').oninput = () => { workout.notes = $('notes').value; save(); };
-$('rest').onclick = () => timer.start(settings.rest);
+$('rest').onclick = () => (lastDone?.id === workout.id ? timer.start(lastDone.rest || settings.rest, lastDone.label) : timer.start(settings.rest));
 $('t-less').onclick = () => timer.adjust(-15);
 $('t-more').onclick = () => timer.adjust(15);
 $('t-stop').onclick = timer.stop;

@@ -151,7 +151,12 @@ input[data-bad] { border-color: var(--bad); }
 textarea { width: 100%; padding: 10px; display: block; resize: vertical; }
 #delete { margin-top: 10px; }
 
-/* Rest timer */
+.cardio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-left: 26px; }
+.cardio span { display: block; font-size: 14px; color: var(--soft); text-align: center; white-space: nowrap; }
+.cardio input { height: 46px; width: 100%; text-align: center; font: 650 20px/1 var(--num); font-stretch: 95%; padding: 0 4px; }
+.maths { display: block; min-height: 31px; padding: 6px 0 4px 26px; font-weight: 650; }
+
+/* Timers */
 #timer { grid-area: timer; position: relative; overflow: hidden; display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 16px; background: light-dark(#16191c, #0f1113); color: #fff; }
 #t-fill { position: absolute; inset: 0; background: light-dark(#454d55, #4a525a); transform-origin: left; }
 #timer > :not(#t-fill) { position: relative; }
@@ -169,6 +174,8 @@ body[data-view=month] #timer { padding-bottom: calc(6px + env(safe-area-inset-bo
 #tabs { display: flex; padding: 0 16px; gap: 22px; }
 #tabs button { height: 42px; font-weight: 650; color: var(--soft); border-bottom: 3px solid transparent; }
 #tabs button[aria-pressed=true] { color: var(--ink); font-weight: 750; border-color: var(--c); }
+#tabs .cardio-add { margin-left: auto; color: var(--ink); font-weight: 700; display: flex; align-items: center; gap: 4px; touch-action: pan-x; }
+.cardio-add .i { width: 18px; height: 18px; }
 #chips { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 44px); grid-auto-columns: max-content; gap: 8px; overflow-x: auto; padding: 8px 16px 4px; scrollbar-width: none; overscroll-behavior: contain; }
 .chip { height: 44px; padding: 0 14px; border-radius: 8px; background: var(--floor); border: 1.5px solid var(--line); border-left: 6px solid var(--c); font-weight: 650; display: inline-flex; align-items: center; gap: 5px; touch-action: pan-x; white-space: nowrap; user-select: none; -webkit-user-select: none; }
 .chip .i { width: 18px; height: 18px; }
