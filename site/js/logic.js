@@ -32,6 +32,9 @@ export const clock = (sec) => {
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 };
 
+/** Seconds on a workout's clock: time already banked plus the current run. */
+export const elapsed = (c, now) => (c ? (c.ms + (c.started ? Math.max(0, now - c.started) : 0)) / 1000 : 0);
+
 export function pace(miles, seconds) {
   if (!miles || !seconds) return null;
   return `${clock(seconds / miles)} per mile`;
@@ -103,6 +106,7 @@ export function summary(w) {
   if (f.minutes) bits.push(`${f.minutes} min`);
   if (f.rounds) bits.push(`${f.rounds} ${f.rounds === 1 ? 'round' : 'rounds'}`);
   if (f.gi) bits.push(f.gi === 'gi' ? 'gi' : 'no-gi');
+  if (!f.seconds && !f.minutes && w.clock?.ms && !w.clock.started) bits.push(clock(Math.floor(w.clock.ms / 1000)));
   const exs = w.entries.filter((e) => e.kind === 'ex');
   const sets = exs.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
   if (exs.length) bits.push(`${exs.length} ${exs.length === 1 ? 'exercise' : 'exercises'}`);
@@ -125,7 +129,7 @@ export function toCsv(workouts, nameOf, typeName) {
   for (const w of workouts.slice().sort(byTime)) {
     const f = w.fields || {};
     const type = typeName(w.type);
-    const minutes = f.minutes ?? (f.seconds ? Math.round((f.seconds / 60) * 100) / 100 : null);
+    const minutes = f.minutes ?? (f.seconds || w.clock?.ms ? Math.round(((f.seconds || w.clock.ms / 1000) / 60) * 100) / 100 : null);
     const extra = [f.rounds ? `${f.rounds} rounds` : '', f.gi === 'gi' ? 'gi' : f.gi ? 'no-gi' : '', w.notes || ''].filter(Boolean).join('; ');
     rows.push([w.date, type, '', '', '', null, null, null, f.miles, minutes, extra]);
     for (const e of w.entries) {
@@ -165,6 +169,7 @@ export function cleanWorkout(w, typeIds) {
   const f = w.fields && typeof w.fields === 'object' ? w.fields : {};
   return {
     id: str(w.id), date: w.date, type: w.type, created: n0(w.created) ?? 0, notes: str(w.notes, 5000), ...(w.settled ? { settled: true } : {}),
+    ...(w.clock && typeof w.clock === 'object' ? { clock: { ms: n0(w.clock.ms) ?? 0, started: n0(w.clock.started) } } : {}),
     fields: { miles: n0(f.miles), seconds: n0(f.seconds), minutes: n0(f.minutes), rounds: n0(f.rounds), gi: ['gi', 'nogi'].includes(f.gi) ? f.gi : null },
     entries: arr(w.entries).map((e) => e.kind === 'circuit'
       ? { ...cleanCircuit(e), kind: 'circuit', id: str(e.id), from: str(e.from), done: count(e.done, 0, 20, 0) }

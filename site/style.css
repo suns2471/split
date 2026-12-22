@@ -42,6 +42,8 @@ button { border: 0; background: none; padding: 0; cursor: pointer; touch-action:
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .i-grip, .i-more { stroke-width: 3.6; }
+.i-play { fill: currentColor; }
+.i-pause { stroke-width: 4; }
 .icon { width: 44px; height: 44px; display: grid; place-items: center; flex: none; }
 .text { min-height: 44px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
 .text .i { width: 19px; height: 19px; }
@@ -154,10 +156,12 @@ textarea { width: 100%; padding: 10px; display: block; resize: vertical; }
 #t-fill { position: absolute; inset: 0; background: light-dark(#454d55, #4a525a); transform-origin: left; }
 #timer > :not(#t-fill) { position: relative; }
 #t-left { font: 800 32px/1 var(--num); font-stretch: 100%; min-width: 88px; font-variant-numeric: tabular-nums; }
-#t-label { flex: 1; font-size: 15px; line-height: 1.2; }
+#t-label { flex: 1; font-size: 15px; line-height: 1.25; }
+#t-label span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#t-clock { font-variant-numeric: tabular-nums; font-weight: 700; }
+#timer.paused #t-left { opacity: .65; }
 #timer button { height: 48px; min-width: 46px; padding: 0 6px; font-weight: 700; }
 #timer :focus-visible { outline-color: #fff; }
-#timer.over { background: var(--c); color: var(--on); }
 body[data-view=month] #timer { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 
 /* Exercise tray */

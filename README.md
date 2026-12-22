@@ -6,6 +6,7 @@ jitsu. A day with two workouts is split in two, and a steel ring means abs.
 
 - Drag exercises up from the tray, or tap them, then log sets of weight and reps.
 - Blank sets suggest last time's numbers. Tick a set to accept them and start the rest timer.
+- The play button times the whole workout, across rests and app restarts, until you pause it.
 - Abs exercises and circuits can go on any day.
 - Works offline. There is no account and no server.
 

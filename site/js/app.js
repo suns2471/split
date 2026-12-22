@@ -3,7 +3,7 @@ import { h, icon, plate } from './dom.js';
 import { draggable } from './dnd.js';
 import * as store from './store.js';
 import * as timer from './timer.js';
-import { clock, dateOf, hasAbs, hint, isoOf, lastSets, monthGrid, move, num, pace, setText, summary, toCsv } from './logic.js';
+import { clock, dateOf, elapsed, hasAbs, hint, isoOf, lastSets, monthGrid, move, num, pace, setText, summary, toCsv } from './logic.js';
 import { sheet, openLibrary, openSettings, editExercise, editCircuit, itemText } from './sheets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,6 +52,7 @@ function renderMonth() {
   if (absDays) tally.push(h('li', h('i.dot.steel'), 'Abs ', h('b', String(absDays))));
   $('tally').replaceChildren(...tally);
   renderDay();
+  renderNudge();
 }
 
 function renderDay() {
@@ -99,6 +100,7 @@ function route() {
     renderSession();
     if (changed) $('scroller').scrollTop = 0;
   }
+  paintTimer();
   renderMonth();
 }
 
@@ -355,17 +357,66 @@ function renderTray() {
 
 // ---------- Rest timer ----------
 
+// The ribbon shows the rest countdown while there is one, with the workout clock
+// beneath it, and otherwise the workout clock on its own.
+const running = () => store.allWorkouts().find((w) => w.clock?.started);
+const onClock = () => (workout?.clock ? workout : running());
+let clockTick = null;
+
 function paintTimer() {
   const t = timer.current();
-  const el = $('timer');
-  el.hidden = !t;
-  if (!t) return;
-  const l = timer.left();
-  el.classList.toggle('over', l <= 0);
-  $('t-left').textContent = l > 0 ? clock(Math.ceil(l)) : 'Go';
-  $('t-label').textContent = t.label || (l > 0 ? 'Rest' : 'Rest is over');
-  $('t-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, l / t.total))})`;
-  $('t-stop').textContent = l > 0 ? 'Skip' : 'Close';
+  const w = onClock();
+  const live = !!w?.clock.started;
+  const time = w && clock(Math.floor(elapsed(w.clock, Date.now())));
+  $('timer').hidden = !t && !w;
+  $('timer').classList.toggle('resting', !!t);
+  $('timer').classList.toggle('paused', !t && !live);
+  for (const id of ['t-fill', 't-less', 't-more', 't-stop']) $(id).hidden = !t;
+  $('t-toggle').hidden = !!t || !w;
+  $('t-reset').hidden = !!t || !w || live;
+  if (t) {
+    const l = timer.left();
+    $('t-left').textContent = clock(Math.ceil(l));
+    $('t-next').textContent = t.label || 'Rest';
+    $('t-clock').textContent = w ? `${time} ${live ? 'total' : 'paused'}` : '';
+    $('t-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, l / t.total))})`;
+  } else if (w) {
+    $('t-left').textContent = time;
+    $('t-next').textContent = live ? 'Workout time' : 'Paused';
+    $('t-clock').textContent = '';
+    $('t-toggle').textContent = live ? 'Pause' : 'Resume';
+  }
+  const mine = !!workout?.clock?.started;
+  if ($('play').dataset.on !== String(mine)) {
+    $('play').dataset.on = String(mine);
+    $('play').replaceChildren(icon(mine ? 'pause' : 'play'));
+    $('play').setAttribute('aria-label', mine ? 'Pause workout timer' : 'Start workout timer');
+  }
+  if (!!running() !== !!clockTick) {
+    clearInterval(clockTick);
+    clockTick = running() ? setInterval(paintTimer, 250) : null;
+  }
+}
+
+function pauseClock(w) {
+  w.clock = { ms: Math.round(elapsed(w.clock, Date.now()) * 1000), started: null };
+  store.saveWorkout(w);
+}
+function toggleClock(w) {
+  if (w.clock?.started) pauseClock(w);
+  else {
+    const other = running();
+    if (other) pauseClock(other); // you can only be in one workout at a time
+    w.clock = { ms: w.clock?.ms || 0, started: Date.now() };
+    store.saveWorkout(w);
+  }
+  paintTimer(); renderMonth();
+}
+function resetClock(w) {
+  const was = w.clock;
+  delete w.clock;
+  store.saveWorkout(w); paintTimer(); renderMonth();
+  toast('Workout timer reset', () => { w.clock = was; store.saveWorkout(w); paintTimer(); renderMonth(); });
 }
 
 // ---------- Odds and ends ----------
@@ -382,7 +433,7 @@ export function refresh() {
   if (workout && !store.getWorkout(workout.id)) { route(); return; }
   if (workout) { workout = store.getWorkout(workout.id); renderSession(); }
   $('pick').value = settings.type || $('pick').value;
-  renderMonth();
+  renderMonth(); paintTimer();
 }
 
 async function saveFile(name, text, type) {
@@ -410,7 +461,7 @@ const exportCsv = () => saveFile(`split-workouts-${today()}.csv`, '\ufeff' + toC
 function renderNudge() {
   const since = settings.lastBackup || 0;
   const unsaved = store.allWorkouts().filter((w) => w.created > since).length;
-  $('nudge').hidden = window.SPLIT_PREVIEW || unsaved < 15;
+  $('nudge').hidden = window.SPLIT_PREVIEW || unsaved < 10;
   $('nudge-text').textContent = since ? `${unsaved} workouts since your last backup.` : `${unsaved} workouts, and no backup yet.`;
 }
 
@@ -439,11 +490,14 @@ $('rest').onclick = () => timer.start(settings.rest);
 $('t-less').onclick = () => timer.adjust(-15);
 $('t-more').onclick = () => timer.adjust(15);
 $('t-stop').onclick = timer.stop;
+$('play').onclick = () => toggleClock(workout);
+$('t-toggle').onclick = () => toggleClock(onClock());
+$('t-reset').onclick = () => resetClock(onClock());
 $('delete').onclick = () => {
   const w = workout;
   store.deleteWorkout(w.id);
   close();
-  toast(`${typeOf(w.type).name} deleted`, () => { store.saveWorkout(w); renderMonth(); });
+  toast(`${typeOf(w.type).name} deleted`, () => { store.saveWorkout(w); renderMonth(); paintTimer(); });
 };
 addEventListener('popstate', route);
 addEventListener('hashchange', route);
@@ -464,7 +518,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 route();
-renderNudge();
 if (!store.storageWorks()) toast('This browser is not letting the app save. Turn off private browsing.');
 
 export const canReload = () => !document.querySelector('dialog[open]') && !timer.current() && !document.activeElement?.matches('input, textarea, select') && document.body.dataset.view === 'month';

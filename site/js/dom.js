@@ -28,6 +28,7 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', close: 'M6 6l12 12M18 6L6 18',
   more: 'M5 12h.01M12 12h.01M19 12h.01', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   timer: 'M12 8v5l3 2M9 2h6M12 21a8 8 0 100-16 8 8 0 000 16z',
+  play: 'M8 5.5v13l10.5-6.500z', pause: 'M8.500 6v12M15.500 6v12',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
 };
 export const icon = (name) => s('svg', { viewBox: '0 0 24 24', class: `i i-${name}`, 'aria-hidden': 'true' }, s('path', { d: PATHS[name] }));

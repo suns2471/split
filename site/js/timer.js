@@ -3,7 +3,7 @@
 import { settings } from './store.js';
 
 const KEY = 'split:timer';
-let t = null; // { end, total, label, rang }
+let t = null; // { end, total, label }
 let tick = null;
 let paint = () => {};
 let audio = null;
@@ -19,7 +19,7 @@ async function keepAwake(on) {
     if (on && !lock && document.visibilityState === 'visible') {
       lock = await navigator.wakeLock?.request('screen') ?? null;
       lock?.addEventListener('release', () => { lock = null; });
-      if (!t || t.rang) { lock?.release(); }
+      if (!t) lock?.release();
     } else if (!on) await lock?.release();
   } catch { /* not supported or battery saver: the timer works without it */ }
 }
@@ -59,18 +59,17 @@ function run() {
 function step() {
   if (!t) return;
   const l = left();
-  if (l <= 0 && !t.rang) {
-    t.rang = true; store(); keepAwake(false);
+  if (l <= 0) {
     if (l > -3) ring(); // came back long after it ended: no point ringing now
+    return stop();
   }
-  if (l < -30) return stop();
   paint();
 }
 
 export function start(seconds, label = '') {
   if (!(seconds > 0)) return;
   unlockSound();
-  t = { end: Date.now() + seconds * 1000, total: seconds, label, rang: false };
+  t = { end: Date.now() + seconds * 1000, total: seconds, label };
   store(); keepAwake(true); run();
 }
 export function adjust(by) {
@@ -78,7 +77,7 @@ export function adjust(by) {
   unlockSound();
   const l = Math.max(0, left()) + by;
   if (l <= 0) return stop();
-  t = { ...t, end: Date.now() + l * 1000, total: Math.max(t.total, l), rang: false };
+  t = { ...t, end: Date.now() + l * 1000, total: Math.max(t.total, l) };
   store(); keepAwake(true); run();
 }
 export function stop() {
@@ -88,11 +87,11 @@ export function init(onPaint) {
   paint = onPaint;
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Number.isFinite(s.end) && Number.isFinite(s.total) && s.end > Date.now() - 30000) { t = s; run(); }
+    if (s && Number.isFinite(s.end) && Number.isFinite(s.total) && s.end > Date.now()) { t = s; run(); }
   } catch { /* no saved timer */ }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !t) return;
     step();
-    if (t && !t.rang) keepAwake(true);
+    if (t) keepAwake(true);
   });
 }

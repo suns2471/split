@@ -46,6 +46,7 @@
       <p id="session-date"></p>
     </div>
     <button id="rest" class="icon" type="button" aria-label="Start a rest timer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5l3 2M9 2h6M12 21a8 8 0 100-16 8 8 0 000 16z"/></svg></button>
+    <button id="play" class="icon" type="button" aria-label="Start workout timer"></button>
   </header>
   <div id="scroller">
     <div id="fields"></div>
@@ -57,13 +58,15 @@
 </section>
 <p id="none">Pick a day, then log a workout or open one.</p>
 
-<section id="timer" aria-label="Rest timer" hidden>
+<section id="timer" aria-label="Timers" hidden>
   <div id="t-fill"></div>
   <strong id="t-left" role="timer"></strong>
-  <span id="t-label"></span>
+  <span id="t-label"><span id="t-next"></span><span id="t-clock"></span></span>
   <button id="t-less" type="button" aria-label="15 seconds less">−15</button>
   <button id="t-more" type="button" aria-label="15 seconds more">+15</button>
   <button id="t-stop" type="button">Skip</button>
+  <button id="t-reset" type="button">Reset</button>
+  <button id="t-toggle" type="button">Pause</button>
 </section>
 
 <section id="tray" aria-label="Exercises to add">

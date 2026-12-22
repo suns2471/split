@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthGrid, num, clock, pace, lastSets, hint, move, hasAbs, summary, toCsv, readBackup, setText, settle } from '../site/js/logic.js';
+import { monthGrid, num, clock, pace, lastSets, hint, move, hasAbs, summary, toCsv, readBackup, setText, settle, elapsed, cleanWorkout } from '../site/js/logic.js';
 import { TYPES, STARTER_EXERCISES, STARTER_CIRCUITS } from '../site/js/data.js';
 
 const set = (weight, reps, done = true) => ({ weight, reps, done });
@@ -97,4 +97,15 @@ test('typed but unticked sets count once the day is over, once only', () => {
   w.entries[0].sets[0].done = false;
   assert.equal(settle(w, '2026-12-03'), false);
   assert.equal(w.entries[0].sets[0].done, false);
+});
+test('workout clock counts across pauses and survives a save', () => {
+  assert.equal(elapsed(undefined, 5000), 0);
+  assert.equal(elapsed({ ms: 60000, started: null }, 9e12), 60);
+  assert.equal(elapsed({ ms: 60000, started: 1000 }, 31000), 90);
+  assert.equal(elapsed({ ms: 60000, started: 9000 }, 1000), 60); // phone clock moved back
+  const w = { ...wk('a', '2026-12-01', [bench(set(1, 1))]), clock: { ms: 3725000, started: null } };
+  assert.deepEqual(cleanWorkout(JSON.parse(JSON.stringify(w)), ['push']).clock, w.clock);
+  assert.equal(summary(w), '1:02:05, 1 exercise, 1 set');
+  assert.equal(summary({ ...w, fields: { minutes: 60 } }), '60 min, 1 exercise, 1 set');
+  assert.match(toCsv([w], (id) => id, () => 'Push'), /2026-12-01,Push,,,,,,,,62\.08,/);
 });
